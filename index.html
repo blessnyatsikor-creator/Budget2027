@@ -30,7 +30,9 @@ h3{font-size:15px;margin:16px 0 6px;display:flex;justify-content:space-between}
 <section><h2>Spending by item</h2><div id="bars"></div></section>
 <section><h2>Amounts (GH₵)</h2><div class="row head"><span>Item</span><span>Planned</span><span>Actual</span></div><div id="list"></div>
 <div class="add"><input id="name" placeholder="New item" aria-label="New item name"><select id="grp" aria-label="Group"></select><button id="add">Add item</button></div></section>
+<section><h2>PIN lock</h2><div class="add"><input id="np" type="password" inputmode="numeric" maxlength="12" placeholder="New PIN, 4+ digits" aria-label="New PIN"><button id="setp">Save PIN</button><button id="offp">Remove PIN</button></div><div id="pm" role="status"></div></section>
 </main>
+<div id="lock" hidden style="position:fixed;inset:0;background:var(--bg);z-index:9;padding:30vh 24px;text-align:center"><h2>Enter PIN</h2><input id="pin" type="password" inputmode="numeric" aria-label="PIN"> <button id="go">Unlock</button><p id="err" role="alert"></p></div>
 <script>
 const G=["Income","Needs","Wants","Debt","Future fund"];
 const seed=[[0,"Salary",3900,3900],[0,"Additional money",0,0],[1,"Housing",0,0],[1,"Transport",0,0],[1,"Food & sustenance",700,700],[1,"Utilities",0,0],[1,"Education",0,0],[1,"Toilet, soap & detergent",30,0],[1,"Work related",0,0],[1,"Family donation",400,400],[1,"Mobile airtime & data",430,430],[2,"Subscriptions",65,0],[2,"Shopping & clothing",0,0],[2,"Hair",40,0],[2,"Electronic charges",50,0],[2,"Charitable donations",0,0],[2,"Coursera",250,0],[2,"Bet investment",50,0],[2,"Weedicide",0,0],[3,"Payslip loan",0,0],[3,"Bank loan",0,0],[3,"Mobile loan",0,0],[3,"Personal loan",0,0],[3,"Other loan",0,0],[4,"Savings",1600,1600],[4,"Investments",100,100],[4,"Retirement saving",0,0],[4,"Insurance",0,0],[4,"Bank policy",145,145]];
@@ -66,5 +68,14 @@ $("m").value="2027-01";$("m").onchange=()=>{if(!$("m").value)$("m").value="2027-
 $("mode").onchange=stats;
 $("add").onclick=()=>{const n=$("name").value.trim();if(!n)return $("name").focus();rows.push([+$("grp").value,n,0,0]);$("name").value="";save();list();stats()};
 load();
+async function hash(p){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("budget:"+p));return Array.from(new Uint8Array(b)).join()}
+const saved=()=>{try{return localStorage.getItem("pin")}catch(e){return null}};
+const lock=()=>{if(saved()){$("lock").hidden=false;document.querySelector("main").hidden=true;$("pin").value=""}};
+$("go").onclick=async()=>{if(await hash($("pin").value)===saved()){$("lock").hidden=true;document.querySelector("main").hidden=false;$("err").textContent=""}else $("err").textContent="Wrong PIN, try again."};
+$("pin").onkeydown=e=>{if(e.key=="Enter")$("go").click()};
+$("setp").onclick=async()=>{const p=$("np").value;if(!/^\d{4,12}$/.test(p))return $("pm").textContent="Use 4 to 12 digits.";try{localStorage.setItem("pin",await hash(p));$("pm").textContent="PIN saved.";$("np").value=""}catch(e){$("pm").textContent="Could not save the PIN."}};
+$("offp").onclick=()=>{try{localStorage.removeItem("pin")}catch(e){}$("pm").textContent="PIN removed."};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)lock()});
+lock();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 </script></body></html>
