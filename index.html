@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zero balance budget</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f5c43"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="A monthly zero-based budget planner in Ghana cedis. Enter planned and actual amounts for income, expenses, debt and savings, and see the balance, savings rate and charts.">
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#14261f;--mute:#52665e;--line:#d5e0db;--g:#0f5c43;--e:#2b7bbb;--d:#d9682b;--f:#1f9d68;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1a16;--card:#182721;--ink:#e8f1ed;--mute:#9fb5ac;--line:#2d423a;--g:#155e46}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1a16;--card:#182721;--ink:#e8f1ed;--mute:#9fb5ac;--line:#2d423a;--g:#155e46}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+header,section{background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px}
+header{background:var(--g);color:var(--on)}
+h1{font-size:17px;margin:0}h2{font-size:17px;margin:0 0 10px}
+.big{font:700 44px/1.1 Georgia,serif;margin:10px 0 2px}
+select,input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px;min-width:0}
+.row{display:grid;grid-template-columns:1fr 80px 80px;gap:6px;align-items:center;margin-bottom:6px}
+.head{color:var(--mute);font-size:13px}input[type=number]{text-align:right;width:100%}
+h3{font-size:15px;margin:16px 0 6px;display:flex;justify-content:space-between}
+.donut{width:180px;height:180px;border-radius:50%;margin:0 auto 12px;position:relative}
+.donut:after{content:"";position:absolute;inset:45px;border-radius:50%;background:var(--card)}
+.key{display:flex;justify-content:space-between;gap:8px}.key i{display:inline-block;width:10px;height:10px;margin-right:6px}
+.bar{height:10px;border-radius:3px;background:var(--e);margin:2px 0 8px}
+.add{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.add input{flex:1}
+</style></head><body><main>
+<header><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1>Zero balance budget</h1><input type="month" id="m" aria-label="Month"></div>
+<div class="big" id="bal"></div><div id="note"></div><div id="sum" style="margin-top:8px"></div></header>
+<section><h2>Where the money goes</h2><select id="mode" aria-label="Chart figures"><option value="0">Planned</option><option value="1">Actual</option></select><div style="height:12px"></div><div class="donut" id="donut" role="img" aria-label="Share of expenses, debt and future fund"></div><div id="key"></div></section>
+<section><h2>Spending by item</h2><div id="bars"></div></section>
+<section><h2>Amounts (GH₵)</h2><div class="row head"><span>Item</span><span>Planned</span><span>Actual</span></div><div id="list"></div>
+<div class="add"><input id="name" placeholder="New item" aria-label="New item name"><select id="grp" aria-label="Group"></select><button id="add">Add item</button></div></section>
+</main>
+<script>
+const G=["Income","Needs","Wants","Debt","Future fund"];
+const seed=[[0,"Salary",3900,3900],[0,"Additional money",0,0],[1,"Housing",0,0],[1,"Transport",0,0],[1,"Food & sustenance",700,700],[1,"Utilities",0,0],[1,"Education",0,0],[1,"Toilet, soap & detergent",30,0],[1,"Work related",0,0],[1,"Family donation",400,400],[1,"Mobile airtime & data",430,430],[2,"Subscriptions",65,0],[2,"Shopping & clothing",0,0],[2,"Hair",40,0],[2,"Electronic charges",50,0],[2,"Charitable donations",0,0],[2,"Coursera",250,0],[2,"Bet investment",50,0],[2,"Weedicide",0,0],[3,"Payslip loan",0,0],[3,"Bank loan",0,0],[3,"Mobile loan",0,0],[3,"Personal loan",0,0],[3,"Other loan",0,0],[4,"Savings",1600,1600],[4,"Investments",100,100],[4,"Retirement saving",0,0],[4,"Insurance",0,0],[4,"Bank policy",145,145]];
+const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x));
+let store={};try{store=JSON.parse(localStorage.getItem("budget"))||{}}catch(e){}
+let rows;
+const save=()=>{store[$("m").value]=rows;try{localStorage.setItem("budget",JSON.stringify(store))}catch(e){}};
+const total=(g,c)=>rows.filter(r=>r[0]==g).reduce((a,r)=>a+r[2+c],0);
+const fmt=n=>"GH₵ "+n.toLocaleString("en-GH",{maximumFractionDigits:2});
+function stats(){
+ const c=+$("mode").value,inc=total(0,c),ex=total(1,c)+total(2,c),d=total(3,c),f=total(4,c),b=inc-ex-d-f;
+ $("bal").textContent=fmt(b);
+ $("note").textContent=(c?"Actual":"Planned")+(b>0?" money still to assign":b<0?" overspend: reduce an item":" budget is fully assigned");
+ const s=rows.find(r=>r[1]=="Savings");
+ $("sum").textContent="Income "+fmt(inc)+". Savings rate "+(inc&&s?Math.round(s[2+c]/inc*100):0)+"%.";
+ const parts=[["Expenses",ex,"--e"],["Debt",d,"--d"],["Future fund",f,"--f"]],all=ex+d+f;let at=0;
+ $("donut").style.background=all?"conic-gradient("+parts.map(p=>`var(${p[2]}) ${at}% ${at+=p[1]/all*100}%`).join()+")":"var(--line)";
+ $("key").innerHTML=parts.map(p=>`<div class="key"><span><i style="background:var(${p[2]})"></i>${p[0]}</span><span>${fmt(p[1])} (${all?Math.round(p[1]/all*100):0}%)</span></div>`).join("");
+ const sp=rows.filter(r=>(r[0]==1||r[0]==2)&&r[2+c]>0).sort((a,b)=>b[2+c]-a[2+c]);
+ $("bars").textContent=sp.length?"":"No spending entered yet.";
+ sp.forEach(r=>{const k=document.createElement("div");k.className="key";const n=document.createElement("span"),v=document.createElement("span");n.textContent=r[1];v.textContent=fmt(r[2+c]);k.append(n,v);const bar=document.createElement("div");bar.className="bar";bar.style.width=r[2+c]/sp[0][2+c]*100+"%";$("bars").append(k,bar)});
+}
+function list(){
+ $("list").textContent="";
+ G.forEach((g,i)=>{const h=document.createElement("h3");h.textContent=g;$("list").append(h);
+  rows.filter(r=>r[0]==i).forEach(r=>{const d=document.createElement("div");d.className="row";const n=document.createElement("span");n.textContent=r[1];d.append(n);
+   [2,3].forEach(c=>{const x=document.createElement("input");x.type="number";x.min=0;x.inputMode="decimal";x.value=r[c]||"";x.placeholder="0";x.setAttribute("aria-label",r[1]+(c==2?" planned":" actual"));x.oninput=()=>{r[c]=Math.max(0,+x.value||0);save();stats()};d.append(x)});
+   $("list").append(d)})});
+}
+function load(){const k=$("m").value;rows=store[k]?store[k]:copy(seed);if(!store[k]&&k!="2027-01")rows.forEach(r=>r[3]=0);list();stats()}
+G.forEach((g,i)=>$("grp").add(new Option(g,i)));
+$("m").value="2027-01";$("m").onchange=()=>{if(!$("m").value)$("m").value="2027-01";load()};
+$("mode").onchange=stats;
+$("add").onclick=()=>{const n=$("name").value.trim();if(!n)return $("name").focus();rows.push([+$("grp").value,n,0,0]);$("name").value="";save();list();stats()};
+load();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script></body></html>
